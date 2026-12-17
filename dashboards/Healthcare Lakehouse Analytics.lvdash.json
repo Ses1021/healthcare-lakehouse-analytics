@@ -1,0 +1,2187 @@
+{
+  "datasets": [
+    {
+      "name": "8f109935",
+      "displayName": "Executive KPIs",
+      "queryLines": [
+        "SELECT\r\n",
+        "  *\r\n",
+        "FROM\r\n",
+        "  healthcare_lakehouse.reporting.executive_kpis;"
+      ]
+    },
+    {
+      "name": "9b07461f",
+      "displayName": "Chronic Disease Prevalence",
+      "queryLines": [
+        "SELECT *\r\n",
+        "FROM healthcare_lakehouse.reporting.chronic_disease_prevalence;"
+      ]
+    },
+    {
+      "name": "31f53e2c",
+      "displayName": "Monthly Utilization",
+      "queryLines": [
+        "SELECT *\r\n",
+        "FROM healthcare_lakehouse.reporting.monthly_utilization_metrics;"
+      ]
+    },
+    {
+      "name": "0025d3af",
+      "displayName": "Monthly Readmissions",
+      "queryLines": [
+        "SELECT *\r\n",
+        "FROM healthcare_lakehouse.reporting.monthly_readmission_metrics;"
+      ]
+    },
+    {
+      "name": "ac060ef5",
+      "displayName": "Population Health",
+      "queryLines": [
+        "SELECT *\r\n",
+        "FROM healthcare_lakehouse.reporting.population_health_metrics;"
+      ]
+    },
+    {
+      "name": "5fb5a7d4",
+      "displayName": "Prediabetes Population",
+      "queryLines": [
+        "SELECT *\r\n",
+        "FROM healthcare_lakehouse.reporting.prediabetes_population_metrics;"
+      ]
+    },
+    {
+      "name": "7cdcbdcf",
+      "displayName": "Data Quality Scorecard",
+      "queryLines": [
+        "SELECT *\r\n",
+        "FROM healthcare_lakehouse.reporting.data_quality_scorecard;"
+      ]
+    },
+    {
+      "name": "f2e850ab",
+      "displayName": "Algorithm Performance",
+      "queryLines": [
+        "SELECT *\r\n",
+        "FROM healthcare_lakehouse.reporting.readmission_algorithm_performance;"
+      ]
+    },
+    {
+      "name": "374582e0",
+      "displayName": "Encounter Classifications",
+      "queryLines": [
+        "SELECT *\r\n",
+        "FROM healthcare_lakehouse.reporting.encounter_type_metrics;"
+      ]
+    },
+    {
+      "name": "2ad3b9f4",
+      "displayName": "Healthcare Algorithm Test Outcomes and Readmission Insights",
+      "queryLines": [
+        "WITH test_results AS (\r\n",
+        "  SELECT\r\n",
+        "    COUNT(*) AS total_tests,\r\n",
+        "    COUNT_IF(test_status = 'PASS') AS passed_tests\r\n",
+        "  FROM\r\n",
+        "    healthcare_lakehouse.quality.algorithm_test_results\r\n",
+        "),\r\n",
+        "improvement AS (\r\n",
+        "  SELECT\r\n",
+        "    COUNT_IF(comparison_status = 'New readmission identified') AS newly_identified_readmissions\r\n",
+        "  FROM\r\n",
+        "    healthcare_lakehouse.analytics.readmission_version_comparison\r\n",
+        ")\r\n",
+        "SELECT\r\n",
+        "  t.total_tests,\r\n",
+        "  t.passed_tests,\r\n",
+        "  CONCAT(t.passed_tests, '/', t.total_tests) AS controlled_tests_passed,\r\n",
+        "  i.newly_identified_readmissions\r\n",
+        "FROM\r\n",
+        "  test_results t CROSS JOIN improvement i;"
+      ]
+    },
+    {
+      "name": "prediabetes_segmentation",
+      "displayName": "Prediabetes Segmentation",
+      "config": {
+        "version": "1.1",
+        "source": "SELECT 'No recorded diabetes' AS segment, prediabetes_without_recorded_diabetes AS patient_count\nFROM healthcare_lakehouse.reporting.prediabetes_population_metrics\nUNION ALL\nSELECT 'Recorded diabetes' AS segment, patients_with_recorded_diabetes AS patient_count\nFROM healthcare_lakehouse.reporting.prediabetes_population_metrics",
+        "dimensions": [
+          {
+            "expr": "source.*"
+          }
+        ],
+        "measures": [
+          {
+            "name": "count",
+            "expr": "COUNT(*)",
+            "displayName": "Count",
+            "comment": "Represents the total number of rows in the dataset. Use this measure to count all"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a83cdf91",
+      "displayName": "Algorithm Test Summary",
+      "queryLines": [
+        "SELECT\r\n",
+        "    COUNT(*) AS total_tests,\r\n",
+        "\r\n",
+        "    COUNT_IF(test_status = 'PASS')\r\n",
+        "        AS passed_tests,\r\n",
+        "\r\n",
+        "    COUNT_IF(test_status = 'FAIL')\r\n",
+        "        AS failed_tests,\r\n",
+        "\r\n",
+        "    ROUND(\r\n",
+        "        100.0 * COUNT_IF(test_status = 'PASS')\r\n",
+        "        / NULLIF(COUNT(*), 0),\r\n",
+        "        2\r\n",
+        "    ) AS test_pass_rate,\r\n",
+        "\r\n",
+        "    COUNT_IF(test_status = 'PASS')\r\n",
+        "        / NULLIF(COUNT(*), 0)\r\n",
+        "        AS test_pass_rate_pct\r\n",
+        "\r\n",
+        "FROM healthcare_lakehouse.quality.algorithm_test_results;"
+      ]
+    },
+    {
+      "name": "facdf424",
+      "displayName": "Readmission Overlap And Exclusion Summary Dataset",
+      "queryLines": [
+        "WITH baseline AS (\r\n",
+        "\r\n",
+        "    SELECT\r\n",
+        "        COUNT_IF(\r\n",
+        "            next_admission_date < discharge_date\r\n",
+        "        ) AS v1_overlaps\r\n",
+        "\r\n",
+        "    FROM healthcare_lakehouse.analytics.readmissions_v1\r\n",
+        "\r\n",
+        "),\r\n",
+        "\r\n",
+        "refined AS (\r\n",
+        "\r\n",
+        "    SELECT\r\n",
+        "        COUNT_IF(\r\n",
+        "            next_admission_date < discharge_date\r\n",
+        "        ) AS v2_overlaps,\r\n",
+        "\r\n",
+        "        COUNT_IF(eligible_discharge_flag = 0)\r\n",
+        "            AS excluded_discharges\r\n",
+        "\r\n",
+        "    FROM healthcare_lakehouse.analytics.readmissions_v2\r\n",
+        "\r\n",
+        "),\r\n",
+        "\r\n",
+        "comparison AS (\r\n",
+        "\r\n",
+        "    SELECT\r\n",
+        "        COUNT_IF(\r\n",
+        "            comparison_status = 'New readmission identified'\r\n",
+        "        ) AS newly_identified_readmissions\r\n",
+        "\r\n",
+        "    FROM healthcare_lakehouse.analytics.readmission_version_comparison\r\n",
+        "\r\n",
+        ")\r\n",
+        "\r\n",
+        "SELECT\r\n",
+        "    b.v1_overlaps,\r\n",
+        "    r.v2_overlaps,\r\n",
+        "\r\n",
+        "    b.v1_overlaps - r.v2_overlaps\r\n",
+        "        AS overlapping_selections_removed,\r\n",
+        "\r\n",
+        "    r.excluded_discharges,\r\n",
+        "    c.newly_identified_readmissions\r\n",
+        "\r\n",
+        "FROM baseline b\r\n",
+        "CROSS JOIN refined r\r\n",
+        "CROSS JOIN comparison c;"
+      ]
+    },
+    {
+      "name": "2f816b3e",
+      "displayName": "Algorithm Improvement Summary",
+      "queryLines": [
+        "WITH v1 AS (\r\n",
+        "\r\n",
+        "    SELECT\r\n",
+        "        COUNT(*) AS discharges,\r\n",
+        "        SUM(readmission_flag) AS readmissions,\r\n",
+        "\r\n",
+        "        COUNT_IF(next_admission_date < discharge_date)\r\n",
+        "            AS overlaps,\r\n",
+        "\r\n",
+        "        ROUND(\r\n",
+        "            100.0 * SUM(readmission_flag)\r\n",
+        "            / NULLIF(COUNT(*), 0), 2\r\n",
+        "        ) AS readmission_rate\r\n",
+        "\r\n",
+        "    FROM healthcare_lakehouse.analytics.readmissions_v1\r\n",
+        "\r\n",
+        "),\r\n",
+        "\r\n",
+        "v2 AS (\r\n",
+        "\r\n",
+        "    SELECT\r\n",
+        "        SUM(eligible_discharge_flag) AS discharges,\r\n",
+        "        SUM(readmission_flag) AS readmissions,\r\n",
+        "\r\n",
+        "        COUNT_IF(next_admission_date < discharge_date)\r\n",
+        "            AS overlaps,\r\n",
+        "\r\n",
+        "        ROUND(\r\n",
+        "            100.0 * SUM(readmission_flag)\r\n",
+        "            / NULLIF(SUM(eligible_discharge_flag), 0), 2\r\n",
+        "        ) AS readmission_rate\r\n",
+        "\r\n",
+        "    FROM healthcare_lakehouse.analytics.readmissions_v2\r\n",
+        "\r\n",
+        "),\r\n",
+        "\r\n",
+        "comparison AS (\r\n",
+        "\r\n",
+        "    SELECT\r\n",
+        "        1 AS sort_order,\r\n",
+        "        'Readmissions' AS Metric,\r\n",
+        "        FORMAT_NUMBER(v1.readmissions, 0) AS V1,\r\n",
+        "        FORMAT_NUMBER(v2.readmissions, 0) AS V2\r\n",
+        "    FROM v1 CROSS JOIN v2\r\n",
+        "\r\n",
+        "    UNION ALL\r\n",
+        "\r\n",
+        "    SELECT\r\n",
+        "        2,\r\n",
+        "        'Reporting denominator',\r\n",
+        "        FORMAT_NUMBER(v1.discharges, 0),\r\n",
+        "        FORMAT_NUMBER(v2.discharges, 0)\r\n",
+        "    FROM v1 CROSS JOIN v2\r\n",
+        "\r\n",
+        "    UNION ALL\r\n",
+        "\r\n",
+        "    SELECT\r\n",
+        "        3,\r\n",
+        "        'Selected overlaps',\r\n",
+        "        FORMAT_NUMBER(v1.overlaps, 0),\r\n",
+        "        FORMAT_NUMBER(v2.overlaps, 0)\r\n",
+        "    FROM v1 CROSS JOIN v2\r\n",
+        "\r\n",
+        "    UNION ALL\r\n",
+        "\r\n",
+        "    SELECT\r\n",
+        "        4,\r\n",
+        "        'Readmission rate',\r\n",
+        "        CONCAT(FORMAT_NUMBER(v1.readmission_rate, 2), '%'),\r\n",
+        "        CONCAT(FORMAT_NUMBER(v2.readmission_rate, 2), '%')\r\n",
+        "    FROM v1 CROSS JOIN v2\r\n",
+        "\r\n",
+        ")\r\n",
+        "\r\n",
+        "SELECT Metric, V1, V2\r\n",
+        "FROM comparison\r\n",
+        "ORDER BY sort_order;"
+      ]
+    },
+    {
+      "name": "3b26570f",
+      "displayName": "Data Quality Summary",
+      "queryLines": [
+        "SELECT\r\n",
+        "\r\n",
+        "    CASE check_id\r\n",
+        "        WHEN 'DQ-001' THEN 'Patient identifier completeness'\r\n",
+        "        WHEN 'DQ-002' THEN 'Encounter identifier completeness'\r\n",
+        "        WHEN 'DQ-003' THEN 'Encounter date consistency'\r\n",
+        "        WHEN 'DQ-004' THEN 'Timestamp validity'\r\n",
+        "        WHEN 'DQ-005' THEN 'Patient identifier uniqueness'\r\n",
+        "        WHEN 'DQ-006' THEN 'Encounter identifier uniqueness'\r\n",
+        "        ELSE check_name\r\n",
+        "    END AS `Quality Check`,\r\n",
+        "\r\n",
+        "    CASE\r\n",
+        "        WHEN status = 'PASS' THEN '🟢 PASS'\r\n",
+        "        WHEN status = 'FAIL' THEN '🔴 FAIL'\r\n",
+        "        ELSE status\r\n",
+        "    END AS `Status`\r\n",
+        "\r\n",
+        "FROM healthcare_lakehouse.reporting.data_quality_scorecard\r\n",
+        "\r\n",
+        "ORDER BY check_id;"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "83975313",
+      "displayName": "Executive Overview",
+      "layout": [
+        {
+          "widget": {
+            "name": "total-patients",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "8f109935",
+                  "fields": [
+                    {
+                      "name": "sum(total_patients)",
+                      "expression": "SUM(`total_patients`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "showDescription": false,
+                "headerAlignment": "center",
+                "title": {
+                  "value": "Total Patients",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(total_patients)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "54b152a7",
+            "spec": {
+              "widgetType": "text",
+              "version": 1,
+              "encodings": {
+                "text": {
+                  "lines": [
+                    "<span style=\"font-size: 24px;font-weight: 700;\">Healthcare Lakehouse Analytics</span>\n",
+                    "\n",
+                    "Executive Overview"
+                  ],
+                  "fields": []
+                }
+              }
+            },
+            "specExtensions": {
+              "widgetBackgroundColor": {
+                "dark": "#3044A0"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "1f1613cf",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "8f109935",
+                  "fields": [
+                    {
+                      "name": "sum(total_encounters)",
+                      "expression": "SUM(`total_encounters`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "showDescription": false,
+                "headerAlignment": "center",
+                "title": {
+                  "value": "Total Encounters",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(total_encounters)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "all"
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "c9006b02",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "8f109935",
+                  "fields": [
+                    {
+                      "name": "sum(inpatient_admissions)",
+                      "expression": "SUM(`inpatient_admissions`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "showDescription": false,
+                "headerAlignment": "center",
+                "title": {
+                  "value": "Inpatient Admissions",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(inpatient_admissions)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "all"
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 2,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "8ec9c29e",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "8f109935",
+                  "fields": [
+                    {
+                      "name": "sum(emergency_visits)",
+                      "expression": "SUM(`emergency_visits`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "showDescription": false,
+                "headerAlignment": "center",
+                "title": {
+                  "value": "Emergency Visits",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(emergency_visits)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "25c5a253",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "8f109935",
+                  "fields": [
+                    {
+                      "name": "sum(readmission_rate)",
+                      "expression": "SUM(`readmission_rate`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "showDescription": false,
+                "headerAlignment": "center",
+                "title": {
+                  "value": "Total Encounters",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(readmission_rate)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    },
+                    "hideGroupSeparator": false,
+                    "negativeSign": "standard"
+                  },
+                  "formatTemplate": "{{ @formatted }}%"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 4,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "90660811",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "8f109935",
+                  "fields": [
+                    {
+                      "name": "sum(data_quality_pass_rate)",
+                      "expression": "SUM(`data_quality_pass_rate`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "showDescription": false,
+                "headerAlignment": "center",
+                "title": {
+                  "value": "Data Quality Pass Rate",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(data_quality_pass_rate)",
+                  "formatTemplate": "{{ @formatted }}%"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 4,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "historical-healthcare-utilization",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "31f53e2c",
+                  "fields": [
+                    {
+                      "name": "monthly(reporting_month)",
+                      "expression": "DATE_TRUNC(\"MONTH\", `reporting_month`)"
+                    },
+                    {
+                      "name": "sum(total_encounters)",
+                      "expression": "SUM(`total_encounters`)"
+                    }
+                  ],
+                  "filters": [
+                    {
+                      "expression": "`reporting_month` >= DATE '2000-01-01'"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "headerAlignment": "center",
+                "showDescription": false,
+                "title": {
+                  "fields": [],
+                  "value": "Emergency Visits vs. Inpatient Admissions"
+                }
+              },
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "monthly(reporting_month)",
+                  "displayName": "Month",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "sum(total_encounters)",
+                  "displayName": "Total Encounters",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 12,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "a58b9fba",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "f2e850ab",
+                  "fields": [
+                    {
+                      "name": "sum(readmission_rate)",
+                      "expression": "SUM(`readmission_rate`)"
+                    },
+                    {
+                      "name": "algorithm_version",
+                      "expression": "`algorithm_version`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(readmission_rate)",
+                  "displayName": "Readmission Rate",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "algorithm_version",
+                  "displayName": "Algorithm Version",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 6,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "controlled-tests-passed",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "2ad3b9f4",
+                  "fields": [
+                    {
+                      "name": "controlled_tests_passed",
+                      "expression": "`controlled_tests_passed`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "showDescription": true,
+                "title": {
+                  "value": "**Controlled Tests Passed**",
+                  "fields": []
+                },
+                "description": {
+                  "value": "<span style=\"font-size: 10px;\">Controlled algorithm validation</span>",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "controlled_tests_passed",
+                  "style": {
+                    "foreground": {
+                      "themeColorType": "visualizationColors",
+                      "position": 3
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 10,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "newly-identified-readmissions",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "2ad3b9f4",
+                  "fields": [
+                    {
+                      "name": "sum(newly_identified_readmissions)",
+                      "expression": "SUM(`newly_identified_readmissions`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "showDescription": true,
+                "title": {
+                  "value": "**Newly Identified Readmissions**",
+                  "fields": []
+                },
+                "description": {
+                  "value": "<span style=\"font-size: 10px;\">Identified through algorithm refinement</span>",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(newly_identified_readmissions)"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 12,
+            "width": 6,
+            "height": 2
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "fda7cbd6",
+      "displayName": "Population Health",
+      "layout": [
+        {
+          "widget": {
+            "name": "prediabetes",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "8f109935",
+                  "fields": [
+                    {
+                      "name": "sum(chronic_disease_patients)",
+                      "expression": "SUM(`chronic_disease_patients`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "<span style=\"text-align:center;display:block\">Chronic Disease Patients</span>",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(chronic_disease_patients)"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "624f4058",
+            "spec": {
+              "widgetType": "text",
+              "version": 1,
+              "encodings": {
+                "text": {
+                  "lines": [
+                    "<span style=\"font-size:24px\">**Population Health Analytics**</span>\n",
+                    "\n",
+                    "<span style=\"font-size: 12px;\">Chronic Disease Burden and Preventive Care</span>"
+                  ],
+                  "fields": []
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "24abc98d",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "8f109935",
+                  "fields": [
+                    {
+                      "name": "sum(chronic_disease_prevalence)",
+                      "expression": "SUM(`chronic_disease_prevalence`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "<span style=\"text-align:center;display:block\">Recorded Prevalance</span>",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(chronic_disease_prevalence)",
+                  "formatTemplate": "{{ @formatted }}%"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "5ef4136a",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "8f109935",
+                  "fields": [
+                    {
+                      "name": "sum(multimorbidity_patients)",
+                      "expression": "SUM(`multimorbidity_patients`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "showDescription": false,
+                "title": {
+                  "value": "<span style=\"text-align:center;display:block;\">Multimorbidity Patients</span>",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(multimorbidity_patients)"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 2,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "1c7137ef",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ac060ef5",
+                  "fields": [
+                    {
+                      "name": "sum(total_patients)",
+                      "expression": "SUM(`total_patients`)"
+                    },
+                    {
+                      "name": "chronic_disease_group",
+                      "expression": "`chronic_disease_group`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "showDescription": true,
+                "title": {
+                  "value": "**Chronic Disease Burden**",
+                  "fields": []
+                },
+                "description": {
+                  "value": "Total population: 1,163 patients",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(total_patients)",
+                  "displayName": "Total Patients",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "chronic_disease_group",
+                  "displayName": "Disease Group",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "97026319",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "5fb5a7d4",
+                  "fields": [
+                    {
+                      "name": "sum(total_prediabetes_patients)",
+                      "expression": "SUM(`total_prediabetes_patients`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "<span style=\"text-align:center;display:block\">Prediabetes</span>",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(total_prediabetes_patients)"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "b06f930d",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "5fb5a7d4",
+                  "fields": [
+                    {
+                      "name": "sum(patients_with_recorded_diabetes)",
+                      "expression": "SUM(`patients_with_recorded_diabetes`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "<span style=\"text-align:center;display:block\">Recorded Diabetes</span>",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(patients_with_recorded_diabetes)"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 4,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "e63ec34a",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "5fb5a7d4",
+                  "fields": [
+                    {
+                      "name": "sum(prediabetes_without_recorded_diabetes)",
+                      "expression": "SUM(`prediabetes_without_recorded_diabetes`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "showDescription": true,
+                "title": {
+                  "value": "<span style=\"text-align:center;display:block\">No Recorded Diabetes</span>",
+                  "fields": []
+                },
+                "description": {
+                  "value": "<span style=\"text-align:center;display:block\"><span style=\"font-size: 12px;\">Prediabetes without recorded diabetes</span></span>",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(prediabetes_without_recorded_diabetes)"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 4,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "b03c5f32",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "prediabetes_segmentation",
+                  "fields": [
+                    {
+                      "name": "sum(patient_count)",
+                      "expression": "SUM(`patient_count`)"
+                    },
+                    {
+                      "name": "segment",
+                      "expression": "`segment`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "headerAlignment": "center",
+                "showDescription": false,
+                "title": {
+                  "fields": [],
+                  "value": "Prediabetes vs Diabetes by Segment"
+                }
+              },
+              "version": 3,
+              "widgetType": "pie",
+              "encodings": {
+                "angle": {
+                  "fieldName": "sum(patient_count)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Patients"
+                },
+                "color": {
+                  "fieldName": "segment",
+                  "legend": {
+                    "position": "right"
+                  },
+                  "scale": {
+                    "mappings": [
+                      {
+                        "color": "#2272B4",
+                        "value": "No recorded diabetes"
+                      },
+                      {
+                        "color": "#E8833A",
+                        "value": "Recorded diabetes"
+                      }
+                    ],
+                    "type": "categorical"
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 6,
+            "width": 6,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "4b2a03b7",
+      "displayName": "Healthcare Utilization",
+      "layout": [
+        {
+          "widget": {
+            "name": "cab1a499",
+            "spec": {
+              "widgetType": "text",
+              "version": 1,
+              "encodings": {
+                "text": {
+                  "lines": [
+                    "<span style=\"font-size: 24px;\">**Healthcare Utilization**</span>\n",
+                    "\n",
+                    "<span style=\"font-size: 12px;\">Historical Trends & Encounter Analysis</span>"
+                  ],
+                  "fields": []
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "ambulatory-visits",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "31f53e2c",
+                  "fields": [
+                    {
+                      "name": "sum(ambulatory_visits)",
+                      "expression": "SUM(`ambulatory_visits`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "<span style=\"text-align:center;display:block;\">Ambulatory Visits</span>",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(ambulatory_visits)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 5
+                    },
+                    "negativeSign": "standard"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "58b01f68",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "31f53e2c",
+                  "fields": [
+                    {
+                      "name": "sum(outpatient_visits)",
+                      "expression": "SUM(`outpatient_visits`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "<span style=\"text-align:center;display:block\">Outpatient Visits</span>",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(outpatient_visits)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 6
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "b745706d",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "8f109935",
+                  "fields": [
+                    {
+                      "name": "sum(emergency_visits)",
+                      "expression": "SUM(`emergency_visits`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "<span style=\"text-align:center;display:block;\">Emergency Visits</span>",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(emergency_visits)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 8
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "fde8d7b4",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ac060ef5",
+                  "fields": [
+                    {
+                      "name": "sum(inpatient_admissions)",
+                      "expression": "SUM(`inpatient_admissions`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "<span style=\"text-align:center;display:block;\">Inpatient Admissions</span>",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(inpatient_admissions)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 4
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 4,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "monthly-inpatient-admissions",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "31f53e2c",
+                  "fields": [
+                    {
+                      "name": "monthly(reporting_month)",
+                      "expression": "DATE_TRUNC(\"MONTH\", `reporting_month`)"
+                    },
+                    {
+                      "name": "sum(total_encounters)",
+                      "expression": "SUM(`total_encounters`)"
+                    }
+                  ],
+                  "filters": [
+                    {
+                      "expression": "`reporting_month` >= DATE '2000-01-01'"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "**Monthly Healthcare Encounters**",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "monthly(reporting_month)",
+                  "displayName": "Month",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "sum(total_encounters)",
+                  "displayName": "Total Encounters",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 12,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "monthly-inpatient-admissions1",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "31f53e2c",
+                  "fields": [
+                    {
+                      "name": "monthly(reporting_month)",
+                      "expression": "DATE_TRUNC(\"MONTH\", `reporting_month`)"
+                    },
+                    {
+                      "name": "sum(inpatient_admissions)",
+                      "expression": "SUM(`inpatient_admissions`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "**Monthly Inpatient Admissions**",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "monthly(reporting_month)",
+                  "displayName": "Month",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "sum(inpatient_admissions)",
+                  "displayName": "Inpatient Admissions",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 12,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "b3f6d522",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "0025d3af",
+                  "fields": [
+                    {
+                      "name": "monthly(reporting_month)",
+                      "expression": "DATE_TRUNC(\"MONTH\", `reporting_month`)"
+                    },
+                    {
+                      "name": "sum(readmission_rate)",
+                      "expression": "SUM(`readmission_rate`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "**Monthly Readmission Rate**",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "monthly(reporting_month)",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "sum(readmission_rate)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 15,
+            "width": 12,
+            "height": 5
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "0d15c2e5",
+      "displayName": "Data Quality & Validation",
+      "layout": [
+        {
+          "widget": {
+            "name": "9b5cc230",
+            "spec": {
+              "widgetType": "text",
+              "version": 1,
+              "encodings": {
+                "text": {
+                  "lines": [
+                    "## <span style=\"font-size: 24px;\">**Data Quality & Algorithm Validation**</span>\n",
+                    "\n",
+                    "<span style=\"font-size: 12px;\">Healthcare Data Reliability & Continuous Improvement</span>"
+                  ],
+                  "fields": []
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "validated-encounters",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "374582e0",
+                  "fields": [
+                    {
+                      "name": "sum(total_encounters)",
+                      "expression": "SUM(`total_encounters`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "<span style=\"text-align:center;display:block;\">Validated Encounters</span>",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(total_encounters)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 6
+                    },
+                    "hideGroupSeparator": true
+                  },
+                  "style": {
+                    "foreground": {
+                      "themeColorType": "visualizationColors",
+                      "position": 3
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "05132637",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "a83cdf91",
+                  "fields": [
+                    {
+                      "name": "sum(passed_tests)",
+                      "expression": "SUM(`passed_tests`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "<span style=\"text-align:center;display:block;\">Quality Checks Passed</span>",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(passed_tests)",
+                  "style": {
+                    "foreground": {
+                      "themeColorType": "visualizationColors",
+                      "position": 3
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "8c90fd3b",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "a83cdf91",
+                  "fields": [
+                    {
+                      "name": "sum(passed_tests)",
+                      "expression": "SUM(`passed_tests`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "<span style=\"text-align:center;display:block;\">Algorithm Tests Passed</span>",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(passed_tests)",
+                  "style": {
+                    "foreground": {
+                      "themeColorType": "visualizationColors",
+                      "position": 3
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "8312fc2b",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "a83cdf91",
+                  "fields": [
+                    {
+                      "name": "sum(failed_tests)",
+                      "expression": "SUM(`failed_tests`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "<span style=\"text-align:center;display:block;\">Reporting Discrepancies</span>",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(failed_tests)",
+                  "style": {
+                    "foreground": {
+                      "themeColorType": "visualizationColors",
+                      "position": 3
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 4,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "algorithm-improvement-summary",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "2f816b3e",
+                  "fields": [
+                    {
+                      "name": "Metric",
+                      "expression": "`Metric`"
+                    },
+                    {
+                      "name": "V1",
+                      "expression": "`V1`"
+                    },
+                    {
+                      "name": "V2",
+                      "expression": "`V2`"
+                    }
+                  ],
+                  "disaggregated": true,
+                  "orders": [
+                    {
+                      "direction": "ASC",
+                      "expression": "`Metric`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "showDescription": true,
+                "title": {
+                  "value": "Algorithm Improvement Summary",
+                  "fields": []
+                },
+                "description": {
+                  "value": "<span style=\"font-size: 12px;\">Comparison of baseline and refined algorithms</span>",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "Metric"
+                  },
+                  {
+                    "fieldName": "V1"
+                  },
+                  {
+                    "fieldName": "V2"
+                  }
+                ],
+                "rowOrder": [
+                  {
+                    "by": "column",
+                    "field": {
+                      "index": 0
+                    }
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "6bf16d74",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "3b26570f",
+                  "fields": [
+                    {
+                      "name": "Quality Check",
+                      "expression": "`Quality Check`"
+                    },
+                    {
+                      "name": "Status",
+                      "expression": "`Status`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "Quality Check"
+                  },
+                  {
+                    "fieldName": "Status"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 6,
+            "width": 6,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "widgetBackgroundColor": {
+        "dark": "#232326"
+      },
+      "fontColor": {
+        "dark": "#ECECEC"
+      },
+      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED",
+      "fontSettings": {
+        "base": {
+          "fontSize": 16
+        },
+        "widgetTitle": {
+          "fontSize": 18,
+          "fontWeight": 700
+        }
+      }
+    },
+    "applyModeEnabled": false
+  }
+}
